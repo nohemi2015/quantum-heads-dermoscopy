@@ -6,11 +6,11 @@ Code, data partition and run-level results for the paper
 > *Do Quantum Classification Heads Help Dermoscopic Skin-Lesion Diagnosis? A Parameter-Matched, Lesion-Level Benchmark with Held-Out and Cross-Dataset Evaluation.*
 > Submitted to *Quantum Machine Intelligence* (2026).
 
-**Version history.** v1.0: code, partition and results of the main, robustness and encoding analyses. v1.1: sensitivity analyses requested in internal review (new script 05, training options `--mlp-lado`, `--mlp-angulo`, `--peso-lesion`, `--qk-escalas`, `--rbf-gammas`, and their results). The Zenodo record of v1.1 also archives the per-image predictions of the main design.
+**Version history.** v1.0: code, partition and results of the main, robustness and encoding analyses. v1.1: sensitivity analyses requested in internal review (new script 05, training options `--mlp-lado`, `--mlp-angulo`, `--peso-lesion`, `--qk-escalas`, `--rbf-gammas`, and their results). v1.2: per-image predictions of the main design with aligned evaluation identifiers, the extracted features, an image manifest, checksums, a software lockfile and a reproduction check (new scripts 06–08: data package, duplicate audit, diagnosis tables); figures with larger fonts and open markers for intervals that include zero. Only the v1.2 Zenodo record contains the prediction and feature archives.
 
-The study compares quantum classification heads with classical counterparts on identical, frozen image features:
+The study compares quantum classification heads with classical heads of similar size on identical, frozen image features:
 
-- a **variational quantum classifier (VQC)** against a **multilayer perceptron (MLP) with approximately the same number of parameters**;
+- a **variational quantum classifier (VQC)** against a **parameter-matched multilayer perceptron (MLP)**;
 - an **SVM with an IQP quantum fidelity kernel** against an **SVM with a Gaussian (RBF) kernel**;
 - a logistic regression on the same inputs, and a logistic regression on all backbone features as a reference.
 
@@ -44,7 +44,7 @@ The images are **not** included. Download them from their original sources:
 - HAM10000 (images and `HAM10000_metadata.csv`): https://doi.org/10.7910/DVN/DBW86T
 - ISIC 2018 Task 3 test images and ground truth: https://challenge.isic-archive.com/data/
 
-The extracted features (`feats_*.npz`) and the per-image predictions of every run (`preds/*.npy`) are archived on Zenodo (see the DOI badge or the release notes).
+The extracted features (`features.zip`: `feats_*.npz` and the image manifest) and the per-image predictions of the main design (`predictions_main.zip`: `runs/main/preds/*.npy`, `eval_ids.csv`, `predictions_manifest.csv`) are archived in the v1.2 Zenodo record, together with `INVENTORY.csv`, `SHA256SUMS.txt` and `requirements_lock.txt`. Each `.npy` file holds one score per image in the order of `eval_ids.csv`.
 
 ## Installation
 
@@ -113,7 +113,7 @@ python scripts/04_tablas_latex.py --resumen runs/main/resumen_corridas.csv --sal
              "F@1,024 shots=runs/shots/resumen_corridas.csv"
 ```
 
-The bootstrap step needs the per-image predictions (`runs/main/preds/`). To regenerate only the tables and figures from the files in `results/`, replace `runs/...` with `results/...`; `03_analizar.py --solo-figuras` reuses `comparaciones_pareadas.csv` and skips the bootstrap.
+The bootstrap step needs the per-image predictions (`runs/main/preds/`). Minimal reproduction of the main comparison table and Figs. 2–3 from the Zenodo archive: unzip `predictions_main.zip` and run `python scripts/03_analizar.py --cabezas runs/main --salida check --B 2000`; `check/comparaciones_pareadas.csv` should match `results/main/comparaciones_pareadas.csv` (see `reproduction_check.json`). To regenerate only the tables and figures from the files in `results/`, replace `runs/...` with `results/...`; `03_analizar.py --solo-figuras` reuses `comparaciones_pareadas.csv` and skips the bootstrap.
 
 ## Result files
 
