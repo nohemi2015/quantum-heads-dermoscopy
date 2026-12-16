@@ -61,14 +61,14 @@ TINTA, TINTA2, REJILLA = "#1f1f1e", "#5f5e58", "#e6e5e0"
 TXT = {
     "es": {"conj": NOMBRE_CONJ, "k": "Lesiones por clase en entrenamiento", "todas": "todas", "auc": "AUC",
            "ref": "Referencia: todas las características", "t1": "AUC frente al tamaño de entrenamiento (media ± DE entre {n} semillas)",
-           "dy": "Δ AUC (cuántico − clásico)\n↑ favorece lo cuántico", "qb": "qubits", "cruza": "marcador abierto: el IC 95 % incluye el cero",
+           "dy": "Δ AUC (cuántico − clásico)\n↑ favorece lo cuántico", "dy1": "Δ AUC (cuántico − clásico)", "qb": "qubits", "cruza": "IC 95 % incluye el cero",
            "t2": "Diferencia pareada con IC 95 % (bootstrap por lesión) · {c}",
            "par": {"vqc - mlp": "Circuito variacional − MLP con mismos parámetros", "svm_cuantico - svm_rbf": "Kernel cuántico − kernel RBF"},
            "cab": {k: v["label"] for k, v in ESTILO.items()}},
     "en": {"conj": {"test": "Internal test (299 images)", "cohorte": "Reserved cohort (7,124 images)", "isic2018": "ISIC 2018 test (1,511 images)"},
            "k": "Training lesions per class", "todas": "all", "auc": "AUC",
            "ref": "Reference: all backbone features", "t1": "{c}: AUC versus training size (mean ± SD over {n} seeds)",
-           "dy": "Δ AUC (quantum − classical)\n↑ favours quantum", "qb": "qubits", "cruza": "open marker: 95% CI includes zero",
+           "dy": "Δ AUC (quantum − classical)\n↑ favours quantum", "dy1": "Δ AUC (quantum − classical)", "qb": "qubits", "cruza": "95% CI includes zero",
            "t2": "Paired difference with 95% lesion-level bootstrap CI · {c}",
            "par": {"vqc - mlp": "VQC − parameter-matched MLP", "svm_cuantico - svm_rbf": "Quantum kernel − RBF kernel"},
            "cab": {"mlp": "MLP (matched parameters)", "vqc": "Variational quantum classifier (VQC)", "svm_rbf": "SVM, RBF kernel",
@@ -210,20 +210,26 @@ def robustez(carpetas, base):
 
 
 # ----------------------------------------------------------------------------------------
+# Tamano final de impresion: ancho del texto de la plantilla sn-jnl (372 pt = 5.17 in).
+# Las figuras se dibujan a ese ancho para que el texto quede entre 8 y 9 pt (guia de la revista: 8-12 pt).
+ANCHO_IN = 5.15
+FS_TICK, FS_LAB, FS_TIT, FS_LEG = 8, 8.5, 8.5, 8
+
+
 def estilo_ejes(ax):
     for lado in ("top", "right"):
         ax.spines[lado].set_visible(False)
     for lado in ("left", "bottom"):
         ax.spines[lado].set_color(TINTA2)
-    ax.tick_params(colors=TINTA2, labelsize=10)
-    ax.grid(axis="y", color=REJILLA, lw=0.8)
+    ax.tick_params(colors=TINTA2, labelsize=FS_TICK, width=0.6, length=2.5)
+    ax.grid(axis="y", color=REJILLA, lw=0.5)
     ax.set_axisbelow(True)
 
 
 def fig_auc(t, conjunto, salida):
     bbs = sorted(t["backbone"].unique())
     ds = sorted(d for d in t["qubits_d"].unique() if d > 0)
-    fig, axes = plt.subplots(len(bbs), len(ds), figsize=(3.4 * len(ds), 3.0 * len(bbs)), sharex=True, sharey=True, squeeze=False)
+    fig, axes = plt.subplots(len(bbs), len(ds), figsize=(ANCHO_IN, 1.9 * len(bbs) + 0.75), sharex=True, sharey=True, squeeze=False)
     x = np.arange(len(K_ORDEN))
     for i, bb in enumerate(bbs):
         ref = t[(t["backbone"] == bb) & (t["cabeza"] == "logreg_completa")].set_index("k").reindex(K_ORDEN)
@@ -231,25 +237,27 @@ def fig_auc(t, conjunto, salida):
             ax = axes[i, j]
             estilo_ejes(ax)
             if len(ref) and ref[f"auc_{conjunto}_mean"].notna().any():
-                ax.plot(x, ref[f"auc_{conjunto}_mean"], color="#9a9890", lw=2, ls=":", label=L["ref"])
+                ax.plot(x, ref[f"auc_{conjunto}_mean"], color="#9a9890", lw=1.2, ls=":", label=L["ref"])
             for cab, es in ESTILO.items():
                 s = t[(t["backbone"] == bb) & (t["qubits_d"] == d) & (t["cabeza"] == cab)].set_index("k").reindex(K_ORDEN)
                 if s[f"auc_{conjunto}_mean"].isna().all():
                     continue
                 m, sd = s[f"auc_{conjunto}_mean"].to_numpy(), s[f"auc_{conjunto}_std"].fillna(0).to_numpy()
                 ax.fill_between(x, m - sd, m + sd, color=es["color"], alpha=0.10, lw=0)
-                ax.plot(x, m, color=es["color"], ls=es["ls"], lw=2.2, marker=es["marker"], ms=7,
-                        markeredgecolor="white", markeredgewidth=1, label=L["cab"][cab])
-            ax.set_title(f"{'EfficientNet-B1' if bb == 'effb1' else 'ViT-B/32'}  ·  d = {d} {L['qb']}", fontsize=11, color=TINTA)
+                ax.plot(x, m, color=es["color"], ls=es["ls"], lw=1.3, marker=es["marker"], ms=4,
+                        markeredgecolor="white", markeredgewidth=0.5, label=L["cab"][cab])
+            if i == 0:
+                ax.set_title(f"d = {d} {L['qb']}", fontsize=FS_TIT, color=TINTA)
             ax.set_xticks(x, [L["todas"] if k == "todas" else k for k in K_ORDEN])
             if i == len(bbs) - 1:
-                ax.set_xlabel(L["k"], fontsize=11, color=TINTA2)
+                ax.set_xlabel(L["k"], fontsize=FS_LAB, color=TINTA2)
             if j == 0:
-                ax.set_ylabel(L["auc"], fontsize=11, color=TINTA2)
+                ax.set_ylabel(f"{'EfficientNet-B1' if bb == 'effb1' else 'ViT-B/32'}\n{L['auc']}", fontsize=FS_LAB, color=TINTA2)
     h, l = axes[0, 0].get_legend_handles_labels()
-    fig.legend(h, l, loc="lower center", ncol=3, fontsize=10.5, frameon=False, bbox_to_anchor=(0.5, -0.02))
+    fig.legend(h, l, loc="lower center", ncol=2, fontsize=FS_LEG, frameon=False, bbox_to_anchor=(0.5, -0.01),
+               handlelength=2.6, columnspacing=1.2)
     # Sin titulo dentro de la figura: la revista lo pide en el pie de figura
-    fig.tight_layout(rect=(0, 0.08, 1, 0.98))
+    fig.tight_layout(rect=(0, 0.135, 1, 1), h_pad=0.6, w_pad=0.4)
     for ext in ("png", "pdf"):
         fig.savefig(Path(salida) / f"fig1_auc_vs_k_{conjunto}.{ext}", dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -260,13 +268,13 @@ def fig_delta(c, conjunto, salida):
     titulos = L["par"]
     bbs = sorted(c["backbone"].unique())
     colores_d = {4: "#86b6ef", 6: "#2a78d6", 8: "#184f95"}  # rampa ordinal de un solo tono
-    fig, axes = plt.subplots(len(bbs), 2, figsize=(10, 3.2 * len(bbs)), sharex=True, sharey=True, squeeze=False)
+    fig, axes = plt.subplots(len(bbs), 2, figsize=(ANCHO_IN, 1.9 * len(bbs) + 0.6), sharex=True, sharey=True, squeeze=False)
     x = np.arange(len(K_ORDEN))
     for i, bb in enumerate(bbs):
         for j, par in enumerate(pares):
             ax = axes[i, j]
             estilo_ejes(ax)
-            ax.axhline(0, color=TINTA, lw=1)
+            ax.axhline(0, color=TINTA, lw=0.7)
             s = c[(c["backbone"] == bb) & (c["comparacion"] == par) & (c["conjunto"] == conjunto)]
             for k_d, (d, col) in enumerate(colores_d.items()):
                 sd = s[s["qubits_d"] == d].set_index("k").reindex(K_ORDEN)
@@ -274,25 +282,27 @@ def fig_delta(c, conjunto, salida):
                     continue
                 xx = x + (k_d - 1) * 0.18
                 ax.errorbar(xx, sd["delta_auc"], yerr=[sd["delta_auc"] - sd["ic95_inf"], sd["ic95_sup"] - sd["delta_auc"]],
-                            fmt="none", ecolor=col, lw=1.8, capsize=2.5)
+                            fmt="none", ecolor=col, lw=1.0, capsize=1.5, capthick=0.8)
                 cruza = ((sd["ic95_inf"] <= 0) & (sd["ic95_sup"] >= 0)).to_numpy()
-                ax.plot(xx[~cruza], sd["delta_auc"].to_numpy()[~cruza], "o", color=col, ms=7, markeredgecolor="white",
-                        markeredgewidth=1, label=f"d = {d} {L['qb']}")
+                ax.plot(xx[~cruza], sd["delta_auc"].to_numpy()[~cruza], "o", color=col, ms=4, markeredgecolor="white",
+                        markeredgewidth=0.5, label=f"d = {d} {L['qb']}")
                 ax.plot(xx[cruza], sd["delta_auc"].to_numpy()[cruza], "o", markerfacecolor="white", markeredgecolor=col,
-                        markeredgewidth=1.8, ms=7)
-            ax.set_title(f"{'EfficientNet-B1' if bb == 'effb1' else 'ViT-B/32'}  ·  {titulos[par]}", fontsize=11, color=TINTA)
+                        markeredgewidth=1.0, ms=4)
+            if i == 0:
+                ax.set_title(titulos[par], fontsize=FS_TIT, color=TINTA)
             ax.set_xticks(x, [L["todas"] if k == "todas" else k for k in K_ORDEN])
             if i == len(bbs) - 1:
-                ax.set_xlabel(L["k"], fontsize=11, color=TINTA2)
+                ax.set_xlabel(L["k"], fontsize=FS_LAB, color=TINTA2)
             if j == 0:
-                ax.set_ylabel(L["dy"], fontsize=11, color=TINTA2)
+                ax.set_ylabel(f"{'EfficientNet-B1' if bb == 'effb1' else 'ViT-B/32'}\n{L['dy1']}", fontsize=FS_LAB, color=TINTA2)
     h, l = axes[0, 0].get_legend_handles_labels()
     from matplotlib.lines import Line2D
-    h = h + [Line2D([], [], ls="none", marker="o", markerfacecolor="white", markeredgecolor=TINTA2, markeredgewidth=1.8, ms=7)]
+    h = h + [Line2D([], [], ls="none", marker="o", markerfacecolor="white", markeredgecolor=TINTA2, markeredgewidth=1.0, ms=4)]
     l = l + [L["cruza"]]
-    fig.legend(h, l, loc="lower center", ncol=4, fontsize=10.5, frameon=False, bbox_to_anchor=(0.5, -0.02))
+    fig.legend(h, l, loc="lower center", ncol=4, fontsize=FS_LEG, frameon=False, bbox_to_anchor=(0.5, -0.01),
+               handletextpad=0.2, columnspacing=1.0)
     # Sin titulo dentro de la figura: la revista lo pide en el pie de figura
-    fig.tight_layout(rect=(0, 0.07, 1, 0.98))
+    fig.tight_layout(rect=(0, 0.07, 1, 1), h_pad=0.6, w_pad=0.4)
     for ext in ("png", "pdf"):
         fig.savefig(Path(salida) / f"fig2_delta_{conjunto}.{ext}", dpi=300, bbox_inches="tight")
     plt.close(fig)
